@@ -18,13 +18,32 @@ import re
 import struct
 import sys
 
+# Core framework symbols must stay enabled or their drivers cannot be built.
+FRAMEWORK = {
+    'INPUT', 'INPUT_TOUCHSCREEN', 'INPUT_MISC', 'INPUT_KEYBOARD', 'INPUT_LEDS',
+    'IIO', 'IIO_BUFFER', 'IIO_TRIGGER', 'IIO_TRIGGERED_BUFFER', 'IIO_KFIFO_BUF',
+    'SND', 'SND_SOC', 'SND_CORE', 'SND_PCM', 'SND_TIMER',
+    'I2C', 'I2C_BOARDINFO', 'SPI', 'SPI_MASTER',
+    'MFD', 'REGULATOR', 'CLK', 'COMMON_CLK', 'PINCTRL', 'PHY',
+    'USB', 'USB_SUPPORT', 'USB_CORE', 'USB_GADGET', 'MMC', 'MMC_CORE', 'MMC_BLOCK',
+    'LEDS_CLASS', 'PWM', 'BACKLIGHT_CLASS_DEVICE', 'BACKLIGHT_LCD_SUPPORT',
+    'RTC_LIB', 'HWMON', 'THERMAL', 'CPU_THERMAL', 'NVMEM', 'EEPROM',
+    'MEDIA_SUPPORT', 'MEDIA_RC_SUPPORT', 'RC_CORE', 'V4L2_SUBDEV', 'VIDEO_DEV',
+    'RFKILL', 'CFG80211', 'MAC80211', 'BT', 'POWER_SUPPLY', 'CRYPTO',
+    'DMADEVICES', 'HID', 'SOUND', 'NET', 'INET', 'INET6', 'UNIX', 'NET_CORE',
+    'BLOCK', 'EXT4_FS', 'PROC_FS', 'SYSFS', 'DRM', 'OF', 'SMP', 'ARM64',
+}
+
 KEEP = [
     r'^ARCH_MEDIATEK$', r'^ARM64$', r'^SMP$', r'^NUMA$',
     r'^PINCTRL_MT', r'^PINCTRL_MEDIATEK', r'^PINCTRL_SINGLE$',
-    r'^DRM$', r'^DRM_MEDIATEK', r'^DRM_MIPI_DSI$', r'^DRM_PANEL',
-    r'^DRM_PANFROST$', r'^DRM_CLIENT', r'^DRM_FBDEV_EMULATION$',
-    r'^DRM_BRIDGE', r'^DRM_LOADER', r'^DRM_GEM', r'^DRM_SCHED$',
-    r'^DRM_DISPLAY', r'^DRM_DP_HELPER', r'^DRM_SYNC$', r'^DRM_VBLANK',
+    r'^DRM$', r'^DRM_MEDIATEK', r'^DRM_MIPI_DSI$',
+    r'^DRM_PANEL$', r'^DRM_PANEL_BRIDGE$', r'^DRM_PANEL_NOVATEK_NT35532$',
+    r'^DRM_PANFROST$', r'^DRM_CLIENT$', r'^DRM_CLIENT_SETUP$',
+    r'^DRM_CLIENT_DEFAULT_FBDEV$', r'^DRM_FBDEV_EMULATION$',
+    r'^DRM_BRIDGE$', r'^DRM_BRIDGE_CONNECTOR$', r'^DRM_LOADER$',
+    r'^DRM_GEM', r'^DRM_SCHED$', r'^DRM_DISPLAY', r'^DRM_DP_HELPER$',
+    r'^DRM_SYNC$', r'^DRM_VBLANK$',
     r'^REGULATOR_MT', r'^REGULATOR_FIXED$', r'^REGULATOR_VIRTUAL$',
     r'^REGULATOR_USERSPACE_CONSUMER$',
     r'^CLK_MT', r'^COMMON_CLK_MT', r'^CLK_FIXED', r'^CLK_GATE',
@@ -37,22 +56,23 @@ KEEP = [
     r'^USB_COMMON$', r'^USB_OTG', r'^PHY_MTK', r'^PHY_MEDIATEK',
     r'^PHY_GENERIC', r'^PHY_USB', r'^MIPI_DPHY',
     r'^EEPROM_AT24$', r'^TOUCHSCREEN_EDT_FT5X06$', r'^TOUCHSCREEN_ATMEL_MXT$',
-    r'^TOUCHSCREEN_GOODIX', r'^SENSORS_BMI160$', r'^IIO_BMI160$',
-    r'^IIO_YAS530$', r'^IIO_LTRF216A$', r'^IR_GPIO_TX$',
+    r'^TOUCHSCREEN_GOODIX', r'^BMI160_I2C$', r'^YAMAHA_YAS530$',
+    r'^LTRF216A$', r'^IR_GPIO_TX$',
     r'^ZRAM$', r'^ZSMALLOC$', r'^SWAP$',
     r'^MEDIATEK_MT', r'^MTK_', r'^WLAN_MT', r'^BT_MTK', r'^BT_HCI_UART',
     r'^RFKILL', r'^CFG80211', r'^MAC80211', r'^WLAN_VENDOR_MEDIATEK',
     r'^NET_USB$', r'^USB_NET_CDC', r'^USB_NET_RNDIS', r'^USB_NET_NCM',
-    r'^NET_CORE$', r'^INET$', r'^INET6$', r'^UNIX$', r'^NETFILTER',
-    r'^BRIDGE$', r'^VLAN$', r'^PPP', r'^WIREGUARD',
+    r'^NET_CORE$', r'^INET$', r'^INET6$', r'^UNIX$', r'^NETFILTER$',
+    r'^BRIDGE$', r'^VLAN$',
     r'^CRYPTO_AES', r'^CRYPTO_SHA', r'^CRYPTO_CRC32', r'^CRYPTO_HASH',
     r'^CRYPTO_SKCIPHER', r'^CRYPTO_AEAD', r'^CRYPTO_BLKCIPHER',
-    r'^BATTERY_MT', r'^CHARGER_MT', r'^POWER_SUPPLY', r'^THERMAL',
-    r'^CPU_THERMAL$', r'^GPIO_MT', r'^GPIO_KEYS$',
+    r'^BATTERY_MT', r'^CHARGER_MT', r'^CPU_THERMAL$',
+    r'^GPIO_MT', r'^GPIO_KEYS$',
     r'^LEDS_GPIO$', r'^LEDS_MT', r'^PWM_MT', r'^RTC_MT', r'^RTC_DRV_MT',
-    r'^MTD_', r'^NAND_', r'^BLOCK$', r'^EXT4_FS', r'^TMPFS$',
+    r'^MTD$', r'^MTD_BLOCK$', r'^MTD_PART$', r'^MTD_OF$',
+    r'^BLOCK$', r'^EXT4_FS', r'^TMPFS$',
     r'^PROC_FS$', r'^SYSFS$', r'^DEVTMPFS', r'^OVERLAY_FS',
-    r'^SQUASHFS', r'^FUSE', r'^ISO9660_FS', r'^VFAT_FS', r'^FAT_FS',
+    r'^SQUASHFS', r'^VFAT_FS', r'^FAT_FS',
     r'^LTO_CLANG', r'^SHADOW_CALL_STACK$', r'^SND_SOC_MT',
 ]
 
@@ -93,8 +113,11 @@ EXTRA_REQUIRED = [
     'CONFIG_USB_CONFIGFS', 'CONFIG_USB_CONFIGFS_NCM',
     'CONFIG_USB_CONFIGFS_ACM', 'CONFIG_USB_LIBCOMPOSITE',
     'CONFIG_USB_F_NCM', 'CONFIG_USB_F_ACM',
-    'CONFIG_TOUCHSCREEN_EDT_FT5X06', 'CONFIG_IIO_BMI160',
-    'CONFIG_IIO_YAS530', 'CONFIG_IIO_LTRF216A', 'CONFIG_IR_GPIO_TX',
+    'CONFIG_TOUCHSCREEN_EDT_FT5X06', 'CONFIG_TOUCHSCREEN_ATMEL_MXT',
+    'CONFIG_TOUCHSCREEN_GOODIX', 'CONFIG_BMI160_I2C',
+    'CONFIG_YAMAHA_YAS530', 'CONFIG_LTRF216A', 'CONFIG_IR_GPIO_TX',
+    'CONFIG_GENERIC_ADC_THERMAL', 'CONFIG_REGULATOR_FIXED',
+    'CONFIG_USB_XHCI_HCD', 'CONFIG_USB_XHCI_MTK', 'CONFIG_I2C_MT65XX',
     'CONFIG_SND_SOC_MT6797_MT6351',
 ]
 
@@ -103,11 +126,12 @@ drop_re = [re.compile(p) for p in DROP]
 
 
 def is_kept(name):
-    return name in NEVER_DROP or any(r.match(name) for r in keep_re)
+    return name in NEVER_DROP or name in FRAMEWORK or any(r.match(name) for r in keep_re)
 
 
 def is_dropped(name):
-    return name not in NEVER_DROP and not is_kept(name) and any(r.match(name) for r in drop_re)
+    return name not in NEVER_DROP and name not in FRAMEWORK and not is_kept(name) \
+        and any(r.match(name) for r in drop_re)
 
 
 def read_dt_compatibles(dtb_path):
@@ -127,6 +151,8 @@ def read_dt_compatibles(dtb_path):
         if tok == 1:
             n = cstr(s, pos)
             pos = (pos + len(n) + 1 + 3) // 4 * 4
+        elif tok == 2:
+            pass
         elif tok == 3:
             plen, noff = struct.unpack('>II', s[pos:pos + 8]); pos += 8
             pn = cstr(strings, noff)
@@ -142,9 +168,20 @@ def read_dt_compatibles(dtb_path):
     return comps
 
 
+# Generic bindings appear in hundreds of unrelated drivers; framework options
+# cover them, so exclude them from the compatible -> driver reverse mapping.
+GENERIC_COMPAT = {
+    'fixed-clock', 'fixed-factor-clock', 'regulator-fixed',
+    'regulator-haptic', 'gpio-keys', 'gpio-leds', 'gpio-usb-b-connector',
+    'syscon', 'simple-bus', 'simple-mfd', 'arm,armv8-timer',
+    'arm,psci-0.2', 'arm,gic-v3', 'arm,cortex-a53', 'arm,cortex-a72',
+}
+
+
 def dtb_required_symbols(dtb_path, kernel_src):
-    """Map DTB compatibles -> driver .c files -> Kconfig CONFIG_ symbols."""
-    comps = read_dt_compatibles(dtb_path)
+    """Map vendor-specific DTB compatibles -> driver .c files -> CONFIG_ symbols."""
+    comps = {c for c in read_dt_compatibles(dtb_path)
+             if ',' in c and c not in GENERIC_COMPAT and not c.startswith('local,')}
     drivers = os.path.join(kernel_src, 'drivers')
     need_objs = {}  # dir -> set(obj names)
     for root, _, files in os.walk(drivers):
@@ -188,8 +225,12 @@ def main():
             name, val = m.group(1), m.group(2)
             if val == 'm':
                 # v2 rootfs carries only 4 out-of-tree vendor .ko modules;
-                # no in-tree loadable modules are shipped, so build no =m.
-                out.append('# CONFIG_%s is not set\n' % name)
+                # no in-tree loadable modules are shipped. Keep whitelisted
+                # drivers built-in (=y) and drop all other modules.
+                if is_kept(name):
+                    out.append('CONFIG_%s=y\n' % name)
+                else:
+                    out.append('# CONFIG_%s is not set\n' % name)
             elif is_dropped(name):
                 out.append('# CONFIG_%s is not set\n' % name)
             else:
@@ -206,6 +247,8 @@ def main():
     out += [
         'CONFIG_LTO_CLANG_THIN=y\n',
         '# CONFIG_LTO_CLANG_FULL is not set\n',
+        'CONFIG_CC_OPTIMIZE_FOR_SIZE=y\n',
+        '# CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE is not set\n',
         'CONFIG_LOCALVERSION="-nikel-g8289e0840166-dirty"\n',
         '# CONFIG_LOCALVERSION_AUTO is not set\n',
         '# CONFIG_IKCONFIG is not set\n',
