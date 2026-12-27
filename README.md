@@ -125,16 +125,28 @@ SKIP_KERNEL_SYNC=1 ./update.sh    # 已有源码时跳过同步
 
 以后上游内核有新 commit，只需 `./update.sh` 即可同步源码、核对 DTB 差异并重新出包；若要用新内核替换 v2 的 Image，再走下面的 `build-kernel.sh` + `KERNEL_GZ`。
 
-## 可选：从源码编译内核
+## 完全自包含构建（不依赖 v2 整包）
+
+仓库内的 `assets/`（约 7.5 MiB）已一次性保存了 v2 中无法从公开源码生成的硬件相关资产，之后构建**不再需要 434 MiB 的 v2 基础包**：
+
+| 资产 | 用途 |
+|---|---|
+| `assets/stock.dtb` | 原厂 LK 要求追加的 197,185 B stock DTB |
+| `assets/ramdisk.gz` + `boot-header.json` | initramfs（USB NCM/ACM gadget、`minidhcp`）与 boot.img 头参数 |
+| `assets/embedded-nikel.dtb` | 46,016 B v2 内核内嵌主线 DTB，用于反推必需驱动 |
+| `assets/vendor/*.ko`、`firmware/*` | 4 个 MT6797 闭源 WiFi/蓝牙模块与固件 |
+| `assets/sbin/minidhcp`、`scripts/*`、`systemd/*` | USB DHCP 服务器、`nikel-wifi` / `nikel-screen` 等自研脚本与服务 |
 
 ```sh
-./build-kernel.sh                     # GCC arm64 defconfig
-CC=clang ./build-kernel.sh            # clang + LLD
-EXTRA_CONFIG=/path/extra.config ./build-kernel.sh
-KERNEL_GZ=dist/Image.gz ./build.sh bootfix
+./build-kernel.sh          # 从源码编译内核（clang-19 + ThinLTO + DTB 派生配置）
+./build-standalone.sh all  # 自建 Debian 13 rootfs + 从零生成 boot.img + TWRP 包
+# 或只重建 boot 修复包：./build-standalone.sh bootfix
 ```
 
-脚本会自动拒绝超过原厂 LK 28 MiB 上限的 Image。**注意**：v2 使用 Android clang 20 + LTO 和自定义 defconfig；仅用公开 defconfig 编出的内核需要对比 `extracted/embedded-nikel.dtb`、`modules.txt` 和驱动清单补齐配置，才能与 v2 功能等价。这一步面向内核开发，普通刷机不需要。
+- `scripts/nikel_config.py` 从 `embedded-nikel.dtb` 的 124 个 `compatible` 自动反推驱动并全部内建（`=y`），裁掉 arm64 defconfig 里大量其他厂商驱动（191 个 PINCTRL、38 个 ACPI、45 个 QCOM 等），启用 `CONFIG_LTO_CLANG_THIN`，并对齐 `CONFIG_LOCALVERSION` 到 `7.4.0-rc5-nikel-g8289e0840166-dirty`。
+- `scripts/bootimg.py create` 从 `assets/boot-header.json` 从零构造 Android v0 `boot.img`，已验证可与 v2 原 `boot.img` 逐字节一致。
+- `scripts/build_rootfs.sh` 用 `debootstrap --arch=arm64 trixie` 从 Debian 仓库构建最小系统，安装 SSH/WiFi/蓝牙/NCM/Mesa 等包，再注入 `assets/` 的固件、模块与 nikel 服务，生成 ext4 镜像并 gzip。
+- 两个脚本都会拒绝超过原厂 LK 28 MiB 上限的 Image；需要重新提取资产时运行 `./scripts/extract_assets.sh <v2-zip>`。
 
 ## GitHub Actions 云端一键构建
 
