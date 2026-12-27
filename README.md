@@ -10,13 +10,16 @@
 
 ### 1. 准备基础包（434 MiB）
 
-GitHub 单文件上限 100 MiB，因此基础包不入库。任选其一：
+GitHub 单文件上限 100 MiB，但 Release 资产上限 2 GiB，因此基础包不入库、改放 Release。任选其一：
 
 ```bash
-# 方式 A：把 nikel-linux-v2-TWRP.zip 放到 payload/ 下
+# 方式 A（推荐）：上传一次到本仓库 Release v2，之后本地和 Actions 都自动下载
+GITHUB_TOKEN=ghp_xxx ./scripts/upload_release.sh <your-github-username> /path/to/nikel-linux-v2-TWRP.zip
+
+# 方式 B：把 zip 放到 payload/ 下
 cp /path/to/nikel-linux-v2-TWRP.zip payload/
 
-# 方式 B：用直链，构建时自动下载
+# 方式 C：用直链，构建时自动下载
 export BASE_URL="https://example.com/nikel-linux-v2-TWRP.zip"
 ```
 
@@ -105,6 +108,23 @@ python3 scripts/bootimg.py extract boot.img work/
 KERNEL_GZ=dist/Image.gz RAMDISK_GZ=extracted/ramdisk.gz DTB=extracted/stock.dtb ./build.sh bootfix
 ```
 
+## 一键更新（复现 v2 + 跟进上游内核）
+
+```sh
+./update.sh                       # 同步内核源码 → 提取素材 → 对比 DTB → 构建全部包 → 校验哈希
+SKIP_KERNEL_SYNC=1 ./update.sh    # 已有源码时跳过同步
+```
+
+`update.sh` 做五件事：
+
+1. `scripts/sync-kernel.sh` 浅克隆/快进 `TechGigant/linux-nikel`（`nikel-7.4-rc5`），把 commit 记入 `sources/kernel.version`。源码树约 2.1 GB，不入库，按需同步。
+2. `scripts/extract_base.sh` 从 v2 基础包提取 kernel、initramfs、stock DTB、内嵌主线 DTB、rootfs 与模块清单。
+3. `scripts/check_dtb_delta.sh` 编译源码 DTB 并与 v2 内嵌 DTB 逐属性比对（预期 17 处运行时差异）。
+4. `./build.sh all` 重建全部 TWRP 包。
+5. 校验 `boot.img` 与 `rootfs.img.gz` 的 SHA-256；无自定义覆盖时输出 `REPRODUCIBLE: byte-for-byte identical to v2`。
+
+以后上游内核有新 commit，只需 `./update.sh` 即可同步源码、核对 DTB 差异并重新出包；若要用新内核替换 v2 的 Image，再走下面的 `build-kernel.sh` + `KERNEL_GZ`。
+
 ## 可选：从源码编译内核
 
 ```sh
@@ -118,12 +138,14 @@ KERNEL_GZ=dist/Image.gz ./build.sh bootfix
 
 ## GitHub Actions 云端一键构建
 
-在仓库 **Actions → Build nikel TWRP packages → Run workflow** 中填入基础包直链 `base_url`、目标 `target` 和可选 `cmdline`，完成后从 Artifacts 下载 `dist/*.zip`。
+在仓库 **Actions → Build nikel TWRP packages → Run workflow** 中选择目标 `target`、可选 `cmdline` 与是否同步内核源码 `sync_kernel`，完成后从 Artifacts 下载 `dist/*.zip`。若已按方式 A 上传了 Release `v2`，基础包会自动下载；否则手动填 `base_url`。推送 `main` 分支也会自动构建。
 
 推送到自己的 GitHub：
 
 ```sh
 GITHUB_TOKEN=ghp_xxx ./push-to-github.sh <your-github-username>
+GITHUB_TOKEN=ghp_xxx ./scripts/upload_release.sh <your-github-username> /path/to/nikel-linux-v2-TWRP.zip
+PRIVATE=1 GITHUB_TOKEN=ghp_xxx ./push-to-github.sh <your-github-username>   # 私有仓库
 ```
 
 ## 分区与已知问题

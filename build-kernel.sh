@@ -8,11 +8,12 @@
 # Output: dist/Image.gz  -> feed into the TWRP builder with:
 #   KERNEL_GZ=dist/Image.gz ./build.sh bootfix
 #
-# IMPORTANT: the v2 image was built with Android clang 20 + LTO and a private
-# configs/nikel-linux-extra.config plus built-in DT override patches that are
-# NOT in the public repository. A kernel built from defconfig alone is NOT
-# guaranteed to boot or light the panel on nikel. Use this only when you have
-# those patches or are developing your own kernel.
+# IMPORTANT: the v2 image was built with Android clang 20 + LTO and a custom
+# configs/nikel-linux-extra.config whose text is not in the public repository.
+# The 17 DT overrides in v2 are fully documented in patches/v2-dtb-delta.md and
+# reproducible from the public source tree. A defconfig-only GCC kernel exceeds
+# the stock LK 28 MiB limit (42 MiB); use clang + LTO and a reconstructed
+# equivalent config to match v2.
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 . "$ROOT/scripts/common.sh"

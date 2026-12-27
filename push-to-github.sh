@@ -16,10 +16,11 @@ REPO=${REPO:-nikel-linux-builder}
 need git curl
 
 say "creating $OWNER/$REPO if absent"
+PRIVATE="${PRIVATE:-false}"
 code=$(curl -s -o /dev/null -w '%{http_code}' \
 	-H "Authorization: Bearer $GITHUB_TOKEN" \
 	-X POST https://api.github.com/user/repos \
-	-d "{\"name\":\"$REPO\",\"description\":\"One-command TWRP package builder for Xiaomi Redmi Note 4 MTK (nikel) mainline Linux + Debian 13\",\"private\":false}")
+	-d "{\"name\":\"$REPO\",\"description\":\"One-command TWRP package builder for Xiaomi Redmi Note 4 MTK (nikel) mainline Linux + Debian 13\",\"private\":$PRIVATE}")
 case "$code" in
 	201) say "repository created" ;;
 	422) say "repository already exists, continuing" ;;

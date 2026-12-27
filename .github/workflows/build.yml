@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: 'Direct URL to nikel-linux-v2-TWRP.zip (or release asset)'
-        required: true
+        description: 'Optional direct URL to nikel-linux-v2-TWRP.zip (empty = this repo Release v2)'
+        required: false
+        default: ''
         type: string
       target:
         description: 'Build target'
@@ -18,6 +19,11 @@ on:
         required: false
         default: ''
         type: string
+      sync_kernel:
+        description: 'Sync kernel source and print DTB delta (informational)'
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main]
 
@@ -30,15 +36,19 @@ jobs:
       - name: Install build dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zip unzip gzip python3 e2fsprogs
 
+      - name: Sync kernel source and check DTB delta
+        if: ${{ inputs.sync_kernel }}
+        run: |
+          ./scripts/sync-kernel.sh
+          ./scripts/extract_base.sh extracted
+          ./scripts/check_dtb_delta.sh extracted/embedded-nikel.dtb || true
+
       - name: Fetch base v2 package
         env:
           BASE_URL: ${{ inputs.base_url }}
-        run: |
-          if [ -z "$BASE_URL" ]; then
-            echo "Set base_url in workflow_dispatch" >&2
-            exit 1
-          fi
-          curl -fL --retry 3 -o payload/nikel-linux-v2-TWRP.zip "$BASE_URL"
+          BASE_RELEASE: v2
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: ./scripts/fetch_base.sh > /dev/null
 
       - name: Build TWRP packages
         env:

@@ -33,14 +33,19 @@ do
 	fi
 done
 
-if [ -n "$BASE_URL" ]; then
+if [ -n "$BASE_URL" ] || { [ -n "${BASE_RELEASE:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; }; then
 	mkdir -p "$ROOT/payload"
 	out="$ROOT/payload/nikel-linux-v2-TWRP.zip"
-	warn "downloading base from $BASE_URL"
-	if command -v curl >/dev/null 2>&1; then
-		curl -fL --retry 3 -o "$out" "$BASE_URL"
+	if [ -n "$BASE_URL" ]; then
+		url=$BASE_URL
 	else
-		wget -O "$out" "$BASE_URL"
+		url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${BASE_RELEASE}/nikel-linux-v2-TWRP.zip"
+	fi
+	warn "downloading base from $url"
+	if command -v curl >/dev/null 2>&1; then
+		curl -fL --retry 3 -o "$out" "$url"
+	else
+		wget -O "$out" "$url"
 	fi
 	verify_sha "$out" "${BASE_SHA256:-$V2_ZIP_SHA256}"
 	abspath "$out"
