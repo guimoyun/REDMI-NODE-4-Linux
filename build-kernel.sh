@@ -29,10 +29,10 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 
 if command -v clang-19 >/dev/null 2>&1 && command -v ld.lld-19 >/dev/null 2>&1; then
-	MAKEARGS="O=$OUT ARCH=arm64 CC=clang-19 LD=ld.lld-19 AR=llvm-ar-19 NM=llvm-nm-19 OBJCOPY=llvm-objcopy-19 OBJDUMP=llvm-objdump-19 STRIP=llvm-strip-19 CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu-"
+	MAKEARGS="O=$OUT ARCH=arm64 CC=clang-19 LD=ld.lld-19 AR=llvm-ar-19 NM=llvm-nm-19 OBJCOPY=llvm-objcopy-19 OBJDUMP=llvm-objdump-19 STRIP=llvm-strip-19 CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu- LOCALVERSION="
 	say "toolchain: clang-19 + ld.lld-19 (ThinLTO)"
 else
-	MAKEARGS="O=$OUT ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-"
+	MAKEARGS="O=$OUT ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LOCALVERSION="
 	warn "clang-19 / ld.lld-19 not found; falling back to GCC"
 	warn "GCC builds typically exceed the stock LK 28 MiB limit"
 fi
