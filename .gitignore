@@ -1,0 +1,7 @@
+payload/*
+!payload/.gitkeep
+build/
+dist/
+*.img
+*.img.gz
+*.log

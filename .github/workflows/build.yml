@@ -1,0 +1,54 @@
+name: Build nikel TWRP packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Direct URL to nikel-linux-v2-TWRP.zip (or release asset)'
+        required: true
+        type: string
+      target:
+        description: 'Build target'
+        required: true
+        default: all
+        type: choice
+        options: [all, full, bootfix]
+      cmdline:
+        description: 'Optional boot.cmdline override (leave empty for base value)'
+        required: false
+        default: ''
+        type: string
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zip unzip gzip python3 e2fsprogs
+
+      - name: Fetch base v2 package
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "Set base_url in workflow_dispatch" >&2
+            exit 1
+          fi
+          curl -fL --retry 3 -o payload/nikel-linux-v2-TWRP.zip "$BASE_URL"
+
+      - name: Build TWRP packages
+        env:
+          CMDLINE: ${{ inputs.cmdline }}
+          BASE_ZIP: payload/nikel-linux-v2-TWRP.zip
+        run: ./build.sh ${{ inputs.target || 'all' }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nikel-twrp-packages
+          path: dist/*.zip
+          if-no-files-found: error
