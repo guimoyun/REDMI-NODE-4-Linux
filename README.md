@@ -74,11 +74,36 @@ ROOTFS_OVERLAY=overlay/ ./build.sh full
 `scripts/bootimg.py` 可单独检查 / 拆解 / 无损重建 Android v0 `boot.img`：
 
 ```sh
-python3 scripts/bootimg.py info dist/../payload/nikel/boot.img
+python3 scripts/bootimg.py info boot.img
 python3 scripts/bootimg.py extract boot.img work/
 ```
 
 不带任何覆盖参数构建时，`boot.img` 与 v2 原包**逐字节一致**（SHA-256 `690976e9…3323bb`）。
+
+## 从 v2 原包提取素材
+
+```sh
+./scripts/extract_base.sh extracted/
+```
+
+可从已验证的 v2 包中提取全部可复用组件：
+
+| 产物 | 说明 |
+|---|---|
+| `kernel.gz` / `kernel.raw` | 已编译内核（9.0 MiB gzip / 20.0 MiB Image） |
+| `ramdisk.gz` | initramfs（含 `init`、`minidhcp`、WiFi/蓝牙固件） |
+| `stock.dtb` | 197,185 B 原厂 DTB，追加在 kernel gzip 后供 LK 使用 |
+| `embedded-nikel.dtb` | 46,016 B v2 内核内嵌的完整主线 nikel DTB |
+| `rootfs.img.gz` | Debian 13 根文件系统 |
+| `modules.txt` | 外置 `.ko` 清单（仅 `mtk_wmt`、`btmtk_stp`、`wlan_gen3`、`mtk_btif` 四个厂商 WiFi/蓝牙模块，其余驱动全内建） |
+
+与公开源码 DTB 逐属性对比后，v2 的 DT override 只有 **17 处差异**，详见 [patches/v2-dtb-delta.md](patches/v2-dtb-delta.md)。因此不存在未公开的 DTB/面板补丁；真正无法逐字恢复的只有 `configs/nikel-linux-extra.config` 的文本（镜像未开 `CONFIG_IKCONFIG`），但可依据内嵌 DTB、模块清单和内核驱动字符串重建功能等价配置。
+
+用提取出的组件打包自己编译的内核：
+
+```sh
+KERNEL_GZ=dist/Image.gz RAMDISK_GZ=extracted/ramdisk.gz DTB=extracted/stock.dtb ./build.sh bootfix
+```
 
 ## 可选：从源码编译内核
 
@@ -89,7 +114,7 @@ EXTRA_CONFIG=/path/extra.config ./build-kernel.sh
 KERNEL_GZ=dist/Image.gz ./build.sh bootfix
 ```
 
-脚本会自动拒绝超过原厂 LK 28 MiB 上限的 Image。**注意**：v2 镜像使用 Android clang 20 + LTO，并依赖未公开的 `configs/nikel-linux-extra.config` 与内置 DT override 补丁；仅用公开 defconfig 编出的内核不保证能正常启动或点亮屏幕。这一步面向内核开发，普通刷机不需要。
+脚本会自动拒绝超过原厂 LK 28 MiB 上限的 Image。**注意**：v2 使用 Android clang 20 + LTO 和自定义 defconfig；仅用公开 defconfig 编出的内核需要对比 `extracted/embedded-nikel.dtb`、`modules.txt` 和驱动清单补齐配置，才能与 v2 功能等价。这一步面向内核开发，普通刷机不需要。
 
 ## GitHub Actions 云端一键构建
 
