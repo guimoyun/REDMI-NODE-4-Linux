@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import hashlib
+import json
 import os
 import struct
 import sys
@@ -105,6 +106,39 @@ def rebuild(img, cmdline=None, kernel=None, ramdisk=None, dtb=None):
     return bytes(out)
 
 
+def create(header_json, kernel_gz, ramdisk_gz, output, cmdline=None, dtb=b""):
+    """Build an Android v0 boot.img from saved header parameters (no base ZIP)."""
+    h = json.load(open(header_json))
+    ps = int(h["page_size"])
+    hdr = bytearray(ps)
+    hdr[:8] = b"ANDROID!"
+    k_blob = kernel_gz + dtb
+    r_blob = ramdisk_gz
+    fields = [
+        len(k_blob), int(h["kernel_addr"]),
+        len(r_blob), int(h["ramdisk_addr"]),
+        0, int(h["second_addr"]),
+        int(h["tags_addr"]), ps,
+        int(h["header_version"]), int(h["os_version"]),
+    ]
+    struct.pack_into("<10I", hdr, 8, *fields)
+    hdr[48:64] = h.get("name", "").encode("utf-8")[:16].ljust(16, b"\0")
+    cb = (cmdline if cmdline is not None else h.get("cmdline", "")).encode("utf-8")
+    if len(cb) > CMDLINE_SIZE - 1:
+        raise ValueError("cmdline too long for boot header")
+    if len(cb) > MAX_LK_CMDLINE:
+        print(f"WARNING: cmdline is {len(cb)} chars; stock LK only passes {MAX_LK_CMDLINE}",
+              file=sys.stderr)
+    hdr[CMDLINE_OFFSET:CMDLINE_OFFSET + CMDLINE_SIZE] = cb.ljust(CMDLINE_SIZE, b"\0")
+    hdr[576:608] = bytes.fromhex(h.get("id", "00" * 32))
+    hdr[608:1632] = h.get("extra_cmdline", "").encode("utf-8")[:1023].ljust(1024, b"\0")
+
+    out = bytearray(hdr)
+    out += k_blob + b"\0" * (align(len(k_blob), ps) - len(k_blob))
+    out += r_blob + b"\0" * (align(len(r_blob), ps) - len(r_blob))
+    return bytes(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -120,7 +154,27 @@ def main():
     p_reb.add_argument("--kernel")
     p_reb.add_argument("--ramdisk")
     p_reb.add_argument("--dtb")
+    p_create = sub.add_parser("create")
+    p_create.add_argument("header")
+    p_create.add_argument("kernel_gz")
+    p_create.add_argument("ramdisk_gz")
+    p_create.add_argument("output")
+    p_create.add_argument("--cmdline")
+    p_create.add_argument("--dtb")
     a = ap.parse_args()
+
+    if a.cmd == "create":
+        data = create(
+            a.header,
+            open(a.kernel_gz, "rb").read(),
+            open(a.ramdisk_gz, "rb").read(),
+            a.output,
+            cmdline=a.cmdline,
+            dtb=open(a.dtb, "rb").read() if a.dtb else b"",
+        )
+        open(a.output, "wb").write(data)
+        print(f"wrote {a.output} ({len(data)} bytes, sha256 {sha(data)})")
+        return
 
     img = parse(a.image)
     if a.cmd == "info":

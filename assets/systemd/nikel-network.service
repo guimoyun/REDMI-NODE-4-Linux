@@ -1,0 +1,20 @@
+[Unit]
+Description=nikel: bring up the USB gadget link
+After=local-fs.target
+Before=ssh.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# usb0 is the CDC-ECM gadget the initramfs already configured; re-apply the
+# address here so the interface survives a switch_root that reset it.
+ExecStart=/bin/sh -c '\
+  for i in $(seq 1 20); do [ -d /sys/class/net/usb0 ] && break; sleep 1; done; \
+  ip link set usb0 up 2>/dev/null || true; \
+  ip addr add 10.15.19.82/24 dev usb0 2>/dev/null || true; \
+  ip link set wlan0 up 2>/dev/null || true'
+ExecStop=/bin/true
+
+[Install]
+WantedBy=multi-user.target

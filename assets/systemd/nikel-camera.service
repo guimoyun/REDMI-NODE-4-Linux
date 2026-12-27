@@ -1,0 +1,45 @@
+[Unit]
+Description=nikel: load the camera stack (camsys clocks, SENINF, sensors)
+# The camera stack cannot be loaded while the system is still coming up, which
+# is why it is not part of nikel-extra-modules.
+#
+# clk_mt6797_cam lives in the MT6797 ISP power domain and its probe calls
+# pm_runtime_resume_and_get() (need_runtime_pm = true in the driver, to avoid a
+# deadlock between clk_register() and genpd).  That resume stays pending as long
+# as mtk-scpsys has not finished sync_state(), and here scpsys waits forever on
+# two display nodes that have no driver at all:
+#
+#     mtk-scpsys: sync_state() pending due to 14017000.od
+#     mtk-scpsys: sync_state() pending due to 14018000.dither
+#
+# Loading it during boot therefore hangs the boot, unschedulable.  By the time
+# multi-user.target is reached the power domains have settled to a state where
+# the resume completes immediately, and loading works (verified by hand:
+# modprobe clk-mt6797-cam returns 0 and all four /dev/video* appear).
+#
+# The order inside the camera group matters: camsys registers the gate clocks
+# that seninf gets from the DTS, and the sensors take their master clock from
+# seninf.
+After=multi-user.target nikel-extra-modules.service
+Wants=nikel-extra-modules.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Give the power domains a moment after the target is reached; without this the
+# probe can still catch scpsys mid-settlement.
+ExecStartPre=/bin/sleep 3
+ExecStart=/bin/sh -c '\
+  set -x; \
+  modprobe clk-mt6797-cam || exit 0; \
+  modprobe mt6797-seninf || true; \
+  modprobe s5k3l8 || true; \
+  modprobe s5k5e8 || true; \
+  modprobe dw9719 || true'
+# Never let a stuck probe hold up shutdown: the module can be unloaded or not.
+TimeoutStartSec=45
+KillSignal=SIGTERM
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

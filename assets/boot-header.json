@@ -1,0 +1,16 @@
+{
+  "kernel_size": 9592017,
+  "kernel_addr": 1074266112,
+  "ramdisk_size": 4470465,
+  "ramdisk_addr": 1157627904,
+  "second_size": 0,
+  "second_addr": 1089470464,
+  "tags_addr": 1140850688,
+  "page_size": 2048,
+  "header_version": 0,
+  "os_version": 0,
+  "name": "",
+  "cmdline": "bootopt=64S3,32N2,64N2",
+  "id": "6aef2ca65a39353b7968a7061f21dddf1a0ed19f000000000000000000000000",
+  "extra_cmdline": ""
+}

@@ -1,65 +1,68 @@
 #!/bin/sh
-# Optional: compile the nikel mainline kernel from source.
+# Compile the nikel mainline kernel from source with Clang + ThinLTO and a
+# trimmed, DTB-derived configuration (see scripts/nikel_config.py).
 #
-#   ./build-kernel.sh                 # GCC arm64 cross build (defconfig)
-#   CC=clang ./build-kernel.sh        # clang + LLD (closer to the v2 kernel)
+#   ./build-kernel.sh                     # auto-clones sources/linux-nikel if needed
+#   KERNEL_SRC=/path/to/linux-nikel ./build-kernel.sh
+#   JOBS=4 ./build-kernel.sh
 #   EXTRA_CONFIG=/path/extra.config ./build-kernel.sh
 #
-# Output: dist/Image.gz  -> feed into the TWRP builder with:
-#   KERNEL_GZ=dist/Image.gz ./build.sh bootfix
-#
-# IMPORTANT: the v2 image was built with Android clang 20 + LTO and a custom
-# configs/nikel-linux-extra.config whose text is not in the public repository.
-# The 17 DT overrides in v2 are fully documented in patches/v2-dtb-delta.md and
-# reproducible from the public source tree. A defconfig-only GCC kernel exceeds
-# the stock LK 28 MiB limit (42 MiB); use clang + LTO and a reconstructed
-# equivalent config to match v2.
+# Output: dist/Image.gz -> feed into ./build-standalone.sh or ./build.sh
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 . "$ROOT/scripts/common.sh"
+. "$ROOT/config.sh"
 
-SRC="${SRC:-$ROOT/build/linux-nikel}"
+SRC="${KERNEL_SRC:-${SRC:-$ROOT/sources/linux-nikel}}"
 OUT="${KOUT:-$ROOT/build/kernel-out}"
 JOBS="${JOBS:-$(nproc)}"
-TAG="${TAG:-nikel-7.4-rc5}"
+TAG="${KERNEL_TAG:-nikel-7.4-rc5}"
+URL="${KERNEL_URL:-https://github.com/TechGigant/linux-nikel.git}"
 EXTRA_CONFIG="${EXTRA_CONFIG:-}"
-
+DTB_REF="${EMBEDDED_DTB:-$ROOT/assets/embedded-nikel.dtb}"
 need git make gzip python3
 
 if [ ! -d "$SRC/.git" ]; then
 	mkdir -p "$(dirname "$SRC")"
-	say "cloning TechGigant/linux-nikel ($TAG)"
-	git clone --depth=1 -b "$TAG" https://github.com/TechGigant/linux-nikel.git "$SRC"
+	say "cloning $URL ($TAG) -> $SRC"
+	git clone --depth=1 -b "$TAG" "$URL" "$SRC"
 fi
 
-if [ "$CC" = "clang" ]; then
-	need clang lld llvm-ar llvm-nm
-	export CROSS_COMPILE=aarch64-linux-gnu-
-	export CLANG_TRIPLE=aarch64-linux-gnu-
-	export CC="clang"
-	export LD="ld.lld"
-	export AR="llvm-ar"
-	export NM="llvm-nm"
-	export HOSTCC="clang"
-	export HOSTCXX="clang++"
+if command -v clang-19 >/dev/null 2>&1 && command -v ld.lld-19 >/dev/null 2>&1; then
+	MAKEARGS="O=$OUT ARCH=arm64 CC=clang-19 LD=ld.lld-19 AR=llvm-ar-19 NM=llvm-nm-19 OBJCOPY=llvm-objcopy-19 OBJDUMP=llvm-objdump-19 STRIP=llvm-strip-19 CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu-"
+	say "toolchain: clang-19 + ld.lld-19 (ThinLTO)"
 else
-	need aarch64-linux-gnu-gcc
-	export CROSS_COMPILE=aarch64-linux-gnu-
-	export CC="gcc"
+	MAKEARGS="O=$OUT ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-"
+	warn "clang-19 / ld.lld-19 not found; falling back to GCC"
+	warn "GCC builds typically exceed the stock LK 28 MiB limit"
 fi
 
 mkdir -p "$OUT" "$ROOT/dist"
 say "configuring defconfig"
-make -C "$SRC" O="$OUT" ARCH=arm64 defconfig
+make -C "$SRC" $MAKEARGS defconfig >/dev/null
+
+if [ -f "$DTB_REF" ]; then
+	say "trimming config using DTB: $DTB_REF"
+	python3 "$ROOT/scripts/nikel_config.py" --dtb "$DTB_REF" --src "$SRC" \
+		"$OUT/.config" > "$OUT/.config.nikel"
+	mv "$OUT/.config.nikel" "$OUT/.config"
+	make -C "$SRC" $MAKEARGS olddefconfig >/dev/null 2>&1
+else
+	warn "$DTB_REF not found; using untrimmed defconfig"
+fi
 
 if [ -n "$EXTRA_CONFIG" ]; then
 	[ -f "$EXTRA_CONFIG" ] || die "EXTRA_CONFIG not found: $EXTRA_CONFIG"
 	say "merging $EXTRA_CONFIG"
 	"$SRC/scripts/kconfig/merge_config.sh" -O "$OUT" "$OUT/.config" "$EXTRA_CONFIG"
+	make -C "$SRC" $MAKEARGS olddefconfig >/dev/null 2>&1
 fi
 
-say "building Image and modules with -j$JOBS"
-make -C "$SRC" O="$OUT" ARCH=arm64 -j"$JOBS" Image modules
+say "building Image with -j$JOBS"
+make -C "$SRC" $MAKEARGS -j"$JOBS" Image > "$ROOT/build/kernel-build.log" 2>&1 || {
+	tail -30 "$ROOT/build/kernel-build.log"
+	die "kernel build failed"
+}
 
 IMG="$OUT/arch/arm64/boot/Image"
 [ -f "$IMG" ] || die "Image not produced"
@@ -71,4 +74,4 @@ fi
 
 gzip -9 -c "$IMG" > "$ROOT/dist/Image.gz"
 say "wrote $ROOT/dist/Image.gz ($(du -h "$ROOT/dist/Image.gz" | cut -f1))"
-say "next: KERNEL_GZ=dist/Image.gz ./build.sh bootfix"
+say "next: ./build-standalone.sh all"

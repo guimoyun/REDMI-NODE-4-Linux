@@ -1,0 +1,22 @@
+[Unit]
+Description=nikel: turn the screen off shortly after boot
+# This handset runs as a headless server; the panel has no reason to stay lit.
+# Turning it off here also saves the battery and keeps the panel from baking.
+#
+# The service is separate from anything that needs the display so that a
+# failure to write the backlight cannot affect boot.
+After=multi-user.target nikel-camera.service
+Wants=nikel-camera.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Long enough to watch the boot on the panel if something goes wrong, and to
+# log in on the console once.
+ExecStartPre=/bin/sleep 30
+ExecStart=/usr/local/bin/nikel-screen off
+# Someone may be using the screen; that is not a failure.
+SuccessExitStatus=0 1
+
+[Install]
+WantedBy=multi-user.target

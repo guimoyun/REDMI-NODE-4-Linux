@@ -1,0 +1,15 @@
+# nikel mainline Linux: the root filesystem is the phone's userdata partition
+# (mmcblk0p29).  No /boot/efi, no swap: the bootloader chain lives on other
+# partitions that the kernel must never touch.
+/dev/mmcblk0p29	/	ext4	rw,relatime,errors=remount-ro	0	0
+
+# RAM
+tmpfs		/tmp		tmpfs	defaults,nosuid,nodev	0	0
+
+# The phone's other partitions, read-only, for diagnostics
+/dev/mmcblk0p27	/media/system	ext4	ro,noatime,nofail	0	0
+
+# kernel filesystems used by the vendor Wi-Fi/Bluetooth glue
+debugfs		/sys/kernel/debug	debugfs	defaults	0 0
+configfs	/sys/kernel/config	configfs	defaults	0 0
+pstore		/sys/fs/pstore		pstore	defaults	0 0

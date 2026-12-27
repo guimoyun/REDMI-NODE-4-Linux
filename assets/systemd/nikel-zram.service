@@ -1,0 +1,20 @@
+[Unit]
+Description=nikel: use the built-in zram device as swap
+# The kernel has CONFIG_ZRAM=y, so there is no module to load and Debian's
+# zramswap.service fails at "modprobe zram".  This unit only writes the sysfs
+# attributes of the device that already exists.
+DefaultDependencies=no
+After=local-fs.target
+Before=swap.target
+ConditionPathExists=/dev/zram0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/nikel-zram.sh
+# If the sysfs writes fail there is nothing to retry: the box just runs
+# without swap, as it did before.
+FailureAction=none
+
+[Install]
+WantedBy=swap.target

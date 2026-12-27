@@ -1,0 +1,72 @@
+#!/bin/sh
+#
+# nikel: turn the phone's screen on or off from the command line.
+#
+# The panel is driven by mediatek-drm, and its DPMS attribute is read-only, so
+# the only thing that can be changed is the backlight.  Writing 0 to it does
+# turn the panel dark (brightness and actual_brightness both read back 0), and
+# the console keeps running underneath, so an ssh session is unaffected.
+#
+# Usage:
+#   nikel-screen off         screen off
+#   nikel-screen on          screen on (restores the saved brightness)
+#   nikel-screen status      show the current state
+#   nikel-screen brightness N   set the brightness to N (1-255)
+
+BL=/sys/class/backlight/1401c000.dsi.0
+STATE=/run/nikel-screen.brightness
+MAX=$(cat "$BL/max_brightness" 2>/dev/null || echo 255)
+# The vendor default on this panel; used the first time the screen comes back.
+DEFAULT=160
+
+die() { echo "nikel-screen: $*" >&2; exit 1; }
+
+[ -d "$BL" ] || die "no backlight at $BL"
+
+cur() { cat "$BL/actual_brightness" 2>/dev/null || echo "?"; }
+
+case "${1:-}" in
+on)
+	# Restore whatever was set before "off"; fall back to the default.
+	want=$(cat "$STATE" 2>/dev/null || echo "$DEFAULT")
+	[ "$want" -gt 0 ] 2>/dev/null || want=$DEFAULT
+	echo "$want" > "$BL/brightness" || die "cannot write $BL/brightness"
+	echo "screen on (brightness $want)"
+	;;
+off)
+	# Remember the current value so "on" restores it rather than the default.
+	now=$(cur)
+	[ "$now" -gt 0 ] 2>/dev/null && echo "$now" > "$STATE"
+	echo 0 > "$BL/brightness" || die "cannot write $BL/brightness"
+	echo "screen off"
+	;;
+status)
+	now=$(cur)
+	if [ "$now" = "0" ]; then
+		echo "screen off (backlight 0/$MAX)"
+	else
+		echo "screen on  (backlight $now/$MAX)"
+	fi
+	;;
+brightness)
+	n=${2:-}
+	case "$n" in
+	''|*[!0-9]*) die "usage: nikel-screen brightness N (1-$MAX)" ;;
+	esac
+	[ "$n" -ge 1 ] && [ "$n" -le "$MAX" ] || die "brightness must be 1-$MAX"
+	echo "$n" > "$BL/brightness" || die "cannot write $BL/brightness"
+	echo "$n" > "$STATE"
+	echo "brightness $n/$MAX"
+	;;
+*)
+	cat >&2 <<EOF
+usage: nikel-screen <command>
+
+  off              turn the screen off
+  on               turn it back on (previous brightness, or $DEFAULT)
+  status           show the current state
+  brightness N     set brightness to N (1-$MAX), default is $DEFAULT
+EOF
+	exit 2
+	;;
+esac

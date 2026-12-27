@@ -1,0 +1,187 @@
+#!/bin/sh
+#
+# nikel: control the notification LED and the button backlight.
+#
+# Two unrelated pieces of hardware share this interface:
+#
+#   red/green/blue:indicator   the notification LED, three MT6351 channels,
+#                              each 0-32.  There is no hardware breathing
+#                              engine, only 33 brightness steps and a timer
+#                              trigger, so "pulse" drives the steps in software.
+#   button-backlight           the light behind Menu/Home/Back, on or off,
+#                              default trigger input-events (lights while a key
+#                              is pressed).
+#
+# Usage:
+#   nikel-led <colour> [brightness]   red green blue yellow cyan magenta white
+#   nikel-led rgb <r> <g> <b>         direct channel values, each 0-32
+#   nikel-led off                     notification LED dark
+#   nikel-led blink [colour]          blink slowly
+#   nikel-led pulse [colour]          breathing effect (software)
+#   nikel-led keys on|off|auto        button backlight
+#   nikel-led status
+
+LEDS=/sys/class/leds
+MAX=32
+
+die() { echo "nikel-led: $*" >&2; exit 1; }
+
+[ -d "$LEDS/red:indicator" ] || die "no notification LED ($LEDS/red:indicator)"
+
+setch() {	# setch <channel> <0-32>
+	echo "$2" > "$LEDS/$1:indicator/brightness" 2>/dev/null || true
+}
+
+all_off() {
+	setch red 0
+	setch green 0
+	setch blue 0
+	echo none > "$LEDS/red:indicator/trigger" 2>/dev/null || true
+	echo none > "$LEDS/green:indicator/trigger" 2>/dev/null || true
+	echo none > "$LEDS/blue:indicator/trigger" 2>/dev/null || true
+}
+
+# Percentage of MAX, so "nikel-led red 50" means half brightness.
+scale() {
+	n=$1
+	case "$n" in
+	''|*[!0-9]*) die "brightness must be 0-100" ;;
+	esac
+	[ "$n" -le 100 ] || die "brightness must be 0-100"
+	echo $(( (n * MAX + 50) / 100 ))
+}
+
+colour() {	# colour <name> <level 0-32>
+	case "$1" in
+	red)     setch red "$2";   setch green 0;   setch blue 0 ;;
+	green)   setch red 0;      setch green "$2"; setch blue 0 ;;
+	blue)    setch red 0;      setch green 0;   setch blue "$2" ;;
+	yellow)  setch red "$2";   setch green "$2"; setch blue 0 ;;
+	cyan)    setch red 0;      setch green "$2"; setch blue "$2" ;;
+	magenta) setch red "$2";   setch green 0;   setch blue "$2" ;;
+	white)   setch red "$2";   setch green "$2"; setch blue "$2" ;;
+	orange)  setch red "$2";   setch green $(( $2 / 2 )); setch blue 0 ;;
+	*) die "unknown colour '$1' (red green blue yellow cyan magenta white orange)" ;;
+	esac
+}
+
+cmd=${1:-status}
+shift 2>/dev/null || true
+
+case "$cmd" in
+red|green|blue|yellow|cyan|magenta|white|orange)
+	level=$MAX
+	[ -n "${1:-}" ] && level=$(scale "$1")
+	all_off
+	colour "$cmd" "$level"
+	;;
+
+rgb)
+	[ $# -eq 3 ] || die "usage: nikel-led rgb <r> <g> <b>  (each 0-$MAX)"
+	for v in "$1" "$2" "$3"; do
+		case "$v" in
+		''|*[!0-9]*) die "rgb values must be numbers 0-$MAX" ;;
+		esac
+		[ "$v" -le "$MAX" ] || die "rgb values must be 0-$MAX"
+	done
+	all_off
+	setch red "$1"; setch green "$2"; setch blue "$3"
+	;;
+
+off)
+	all_off
+	;;
+
+blink)
+	name=${1:-red}
+	# timer trigger drives brightness itself, so the channel value only sets
+	# the amplitude.
+	all_off
+	colour "$name" "$MAX"
+	for ch in red green blue; do
+		echo timer > "$LEDS/$ch:indicator/trigger" 2>/dev/null || true
+		echo 500 > "$LEDS/$ch:indicator/delay_on" 2>/dev/null || true
+		echo 800 > "$LEDS/$ch:indicator/delay_off" 2>/dev/null || true
+	done
+	;;
+
+pulse)
+	name=${1:-blue}
+	# No hardware breathing engine: ramp one channel up and down.  Runs for
+	# about six seconds and leaves the LED off, so it is safe to call from a
+	# script.
+	all_off
+	case "$name" in
+	red)   ch=red ;;
+	green) ch=green ;;
+	blue)  ch=blue ;;
+	*) die "pulse takes one of: red green blue" ;;
+	esac
+	i=0
+	while [ $i -lt 3 ]; do
+		v=0
+		while [ $v -le $MAX ]; do
+			setch "$ch" "$v"; sleep 0.03
+			v=$((v + 2))
+		done
+		v=$MAX
+		while [ $v -ge 0 ]; do
+			setch "$ch" "$v"; sleep 0.03
+			v=$((v - 2))
+		done
+		i=$((i + 1))
+	done
+	setch "$ch" 0
+	;;
+
+keys)
+	mode=${1:-}
+	case "$mode" in
+	on)   echo none         > "$LEDS/button-backlight/trigger" 2>/dev/null
+	      echo 1            > "$LEDS/button-backlight/brightness" ;;
+	off)  echo none         > "$LEDS/button-backlight/trigger" 2>/dev/null
+	      echo 0            > "$LEDS/button-backlight/brightness" ;;
+	auto) echo input-events > "$LEDS/button-backlight/trigger" 2>/dev/null
+	      echo 1            > "$LEDS/button-backlight/brightness" ;;
+	*)    die "usage: nikel-led keys on|off|auto" ;;
+	esac
+	;;
+
+status)
+	for ch in red green blue; do
+		printf '%-6s %2s/%s\n' "$ch" \
+			"$(cat "$LEDS/$ch:indicator/brightness" 2>/dev/null)" "$MAX"
+	done
+	printf '%-6s %2s   trigger=%s\n' button \
+		"$(cat "$LEDS/button-backlight/brightness" 2>/dev/null)" \
+		"$(sed -n 's/.*\[\([a-z-]*\)\].*/\1/p' \
+			"$LEDS/button-backlight/trigger" 2>/dev/null)"
+	;;
+
+*)
+	# Anything else that looks like a colour name gets a targeted message,
+	# otherwise the full usage.
+	case "$cmd" in
+	[!a-z]*|"") : ;;
+	*)
+		case "$cmd" in
+		blink|pulse|keys|status|off|rgb|red|green|blue|yellow|cyan|magenta|white|orange) : ;;
+		*) die "unknown colour '$cmd' (red green blue yellow cyan magenta white orange)" ;;
+		esac
+		;;
+	esac
+	cat >&2 <<EOF
+usage: nikel-led <command>
+
+  red|green|blue|yellow|cyan|magenta|white|orange [brightness %]
+                            light the notification LED, brightness 0-100
+  rgb <r> <g> <b>           direct channel values, each 0-$MAX
+  off                       notification LED dark
+  blink [colour]            slow blink
+  pulse [red|green|blue]     breathing effect (~6 s)
+  keys on|off|auto          button backlight; auto lights on key press
+  status                    show current state
+EOF
+	exit 2
+	;;
+esac

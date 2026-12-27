@@ -1,0 +1,29 @@
+[Unit]
+Description=nikel: DHCP server for the USB NCM link
+# usb0 is created by the gadget before switch_root, so by the time this runs
+# the interface exists.  network.target pulls it in after the link is up.
+After=local-fs.target network.target
+Before=ssh.service
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sh -c '\
+  for i in $(seq 1 30); do [ -d /sys/class/net/usb0 ] && break; sleep 1; done; \
+  ip link set usb0 up 2>/dev/null || true; \
+  ip addr add 10.15.19.82/24 dev usb0 2>/dev/null || true'
+ExecStart=/usr/local/sbin/minidhcp usb0
+Restart=on-failure
+RestartSec=5
+# Stopping this used to hang the whole shutdown: the server sat in a blocking
+# recvfrom() with SA_RESTART, so SIGTERM never took effect and systemd waited
+# out its 90 s timeout.  The binary now installs the handler without
+# SA_RESTART and uses a 1 s receive timeout; these two lines make the shutdown
+# bounded even if something regresses.
+KillSignal=SIGTERM
+TimeoutStopSec=5
+# The only thing this server ever talks to is one cable.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

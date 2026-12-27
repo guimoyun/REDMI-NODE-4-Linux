@@ -1,0 +1,28 @@
+[Unit]
+Description=nikel: load sensor, audio and camera modules
+# These are the extra modules the initramfs leaves in /lib/modules; the
+# Wi-Fi/Bluetooth ones are loaded earlier from the initramfs because they need
+# firmware staged from the system and nvdata partitions.
+After=local-fs.target
+Before=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+# The order matches the dependency order depmod found: sound core before the
+# SoC card, i2c bus drivers before the chips behind them.
+ExecStart=/bin/sh -c '\
+  set -x; \
+  modprobe bmi160_i2c || true; \
+  modprobe yamaha-yas530 || true; \
+  modprobe ltrf216a || true; \
+  modprobe leds-lm3643 || true; \
+  modprobe ledtrig-input-events || true; \
+  modprobe gpio-ir-tx || true; \
+  modprobe snd-soc-mt6351 || true; \
+  modprobe snd-soc-mt6797-afe || true; \
+  modprobe mt6797-mt6351 || true'
+
+[Install]
+WantedBy=multi-user.target
