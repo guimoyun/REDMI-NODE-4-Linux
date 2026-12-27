@@ -10,3 +10,5 @@ __pycache__/
 sources/
 extracted/
 *.dtb
+!assets/stock.dtb
+!assets/embedded-nikel.dtb

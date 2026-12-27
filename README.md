@@ -1,12 +1,25 @@
-# nikel-linux-builder
+# REDMI-NODE-4-Linux
 
-红米 Note 4 联发科版（**nikel** / MT6797M / Helio X20）主线 Linux + Debian 13 的 **TWRP 刷机包一键构建器**。
+红米 Note 4 联发科版（**nikel** / MT6797M / Helio X20）主线 Linux + Debian 13 的 **TWRP 刷机包与一键构建器**。
 
-基于 [TechGigant/linux-nikel](https://github.com/TechGigant/linux-nikel)（`nikel-7.4-rc5`，commit `8289e0840`）与 tadaki 的 `nikel-linux-v2-TWRP.zip`。一条命令产出可直接从 SD 卡经 TWRP 安装的完整包与修复包。
+基于 [TechGigant/linux-nikel](https://github.com/TechGigant/linux-nikel)（`nikel-7.4-rc5`，commit `8289e0840`）。内核从源码自编译，Debian 13 由 `debootstrap` 自建；仓库内 `assets/` 保存了必要的硬件资产，**构建不再依赖 v2 基础包**。一条命令产出可直接从 SD 卡经 TWRP 安装的完整包与修复包。
 
 > ⚠️ **仅适用于红米 Note 4 联发科版（nikel / MT6797M）**。骁龙版 mido 硬件完全不同，刷入会变砖；安装器会校验设备型号并拒绝非 nikel 设备。刷机前请备份，完整包会清空 `userdata`。
 
-## 快速开始
+## 刷机包下载
+
+现成的 TWRP 包放在本仓库 [Releases](https://github.com/guimoyun/REDMI-NODE-4-Linux/releases)（GitHub 仓库内单文件上限 100 MiB，因此 220 MiB 的完整包只作为 Release 附件提供）：
+
+| 包 | 说明 |
+|---|---|
+| `nikel-linux-standalone-full-TWRP.zip` | 220 MiB，自编译内核 + 自建 Debian 13，清空 `userdata` |
+| `nikel-linux-standalone-bootfix-TWRP.zip` | 16 MiB，仅替换 `boot`，保留数据与系统 |
+
+详细刷机、NCM 连接、WiFi 与排障步骤见 [docs/INSTALL.md](docs/INSTALL.md)。
+
+## 复现 v2 构建（可选，需要 v2 基础包）
+
+不依赖 v2 的自包含构建见下文 [完全自包含构建](#完全自包含构建不依赖-v2-整包)，推荐优先使用。
 
 ### 1. 准备基础包（434 MiB）
 
@@ -14,7 +27,7 @@ GitHub 单文件上限 100 MiB，但 Release 资产上限 2 GiB，因此基础�
 
 ```bash
 # 方式 A（推荐）：上传一次到本仓库 Release v2，之后本地和 Actions 都自动下载
-GITHUB_TOKEN=ghp_xxx ./scripts/upload_release.sh <your-github-username> /path/to/nikel-linux-v2-TWRP.zip
+GITHUB_TOKEN=ghp_xxx ./scripts/upload_release.sh guimoyun /path/to/nikel-linux-v2-TWRP.zip
 
 # 方式 B：把 zip 放到 payload/ 下
 cp /path/to/nikel-linux-v2-TWRP.zip payload/
@@ -45,6 +58,8 @@ export BASE_URL="https://example.com/nikel-linux-v2-TWRP.zip"
 完整包安装器先把 zip 暂存到 `/tmp` 再卸载 `/data`、`/sdcard`，所以**包放外置 microSD 或手机内部存储都能刷**；rootfs 流式写入，不占临时空间。
 
 ### 3. 刷入
+
+详细步骤见 [docs/INSTALL.md](docs/INSTALL.md)。简要：
 
 1. zip 拷到 FAT32（MBR）格式的 SD 卡。
 2. 进 TWRP → 安装 → 选择 zip → 滑动确认。
@@ -166,13 +181,16 @@ SKIP_KERNEL_SYNC=1 ./update.sh    # 已有源码时跳过同步
 
 在仓库 **Actions → Build nikel TWRP packages → Run workflow** 中选择目标 `target`、可选 `cmdline` 与是否同步内核源码 `sync_kernel`，完成后从 Artifacts 下载 `dist/*.zip`。若已按方式 A 上传了 Release `v2`，基础包会自动下载；否则手动填 `base_url`。推送 `main` 分支也会自动构建。
 
-推送到自己的 GitHub：
+推送代码与刷机包到本仓库（`guimoyun/REDMI-NODE-4-Linux`）：
 
 ```sh
-GITHUB_TOKEN=ghp_xxx ./push-to-github.sh <your-github-username>
-GITHUB_TOKEN=ghp_xxx ./scripts/upload_release.sh <your-github-username> /path/to/nikel-linux-v2-TWRP.zip
-PRIVATE=1 GITHUB_TOKEN=ghp_xxx ./push-to-github.sh <your-github-username>   # 私有仓库
+GITHUB_TOKEN=ghp_xxx REPO=REDMI-NODE-4-Linux ./push-to-github.sh guimoyun
+GITHUB_TOKEN=ghp_xxx ./scripts/publish_release.sh guimoyun REDMI-NODE-4-Linux v1.0 \
+    dist/nikel-linux-standalone-full-TWRP.zip \
+    dist/nikel-linux-standalone-bootfix-TWRP.zip
 ```
+
+`GITHUB_TOKEN` 需要 `repo` 权限（或 fine-grained token 对本仓库的 `Contents: Read and write`）。
 
 ## 分区与已知问题
 

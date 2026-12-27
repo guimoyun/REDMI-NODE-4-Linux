@@ -8,7 +8,7 @@ set -e
 . "$(dirname "$0")/scripts/common.sh"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OWNER=${1:-}
-REPO=${REPO:-nikel-linux-builder}
+REPO=${REPO:-REDMI-NODE-4-Linux}
 
 [ -n "$OWNER" ] || die "usage: $0 <github-owner>"
 [ -n "$GITHUB_TOKEN" ] || die "GITHUB_TOKEN is required"
