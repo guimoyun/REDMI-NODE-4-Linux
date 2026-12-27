@@ -11,7 +11,7 @@
 #   KERNEL_RELEASE  default 7.4.0-rc5-nikel-g8289e0840166-dirty
 #   IMAGE_SIZE      default 1536M (ext4, resized to 54 GB on first install)
 set -e
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/common.sh"
 
 OUT="${1:-$ROOT/build/debian-rootfs}"
@@ -67,6 +67,9 @@ depmod -b "$OUT" "$KREL" 2>/dev/null || \
 cp "$ASSETS"/firmware/* "$OUT/lib/firmware/"
 cp "$ASSETS/sbin/minidhcp" "$OUT/usr/local/sbin/"
 cp "$ASSETS/scripts/"* "$OUT/usr/local/bin/"
+# debugfs dump cannot preserve symlinks; restore the short 'nikel' alias.
+rm -f "$OUT/usr/local/bin/nikel"
+ln -sf nikel-screen "$OUT/usr/local/bin/nikel"
 chmod 755 "$OUT/usr/local/bin/"* "$OUT/usr/local/sbin/"*
 cp "$ASSETS/systemd/"*.service "$OUT/etc/systemd/system/"
 cp "$ASSETS/dhcpcd.conf" "$OUT/etc/dhcpcd.conf"
@@ -76,7 +79,12 @@ for s in nikel-dhcp.service nikel-network.service nikel-zram.service \
 	ln -sf "/etc/systemd/system/$s" \
 		"$OUT/etc/systemd/system/multi-user.target.wants/$s"
 done
-systemctl --root="$OUT" enable ssh.service 2>/dev/null || true
+# v2 replaces zram-tools' service with nikel-zram and runs wpa_supplicant
+# per-interface; disable the generic units to avoid conflicts.
+for s in zramswap.service wpa_supplicant.service; do
+	systemctl --root="$OUT" disable "$s" 2>/dev/null || true
+done
+systemctl --root="$OUT" enable ssh.service wpa_supplicant@wlan0.service 2>/dev/null || true
 rm -f "$OUT/usr/bin/qemu-aarch64-static"
 chroot "$OUT" env DEBIAN_FRONTEND=noninteractive apt-get clean
 

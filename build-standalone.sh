@@ -38,9 +38,11 @@ SIZE=$(stat -c%s "$WORK/Image")
 say "kernel Image: $SIZE bytes ($((SIZE / 1048576)) MiB)"
 [ "$SIZE" -le 29360128 ] || die "Image exceeds stock LK 28 MiB limit"
 
-set -- create "$HEADER" "$KERNEL_GZ" "$RAMDISK" "$WORK/boot.img" --dtb "$DTB"
-[ -z "$CMDLINE" ] || set -- "$@" --cmdline "$CMDLINE"
-python3 "$ROOT/scripts/bootimg.py" "$@" >/dev/null
+(
+	set -- create "$HEADER" "$KERNEL_GZ" "$RAMDISK" "$WORK/boot.img" --dtb "$DTB"
+	[ -z "$CMDLINE" ] || set -- "$@" --cmdline "$CMDLINE"
+	python3 "$ROOT/scripts/bootimg.py" "$@" >/dev/null
+)
 say "boot.img: $(sha256 "$WORK/boot.img")"
 
 make_installer() {

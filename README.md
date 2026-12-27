@@ -148,6 +148,20 @@ SKIP_KERNEL_SYNC=1 ./update.sh    # 已有源码时跳过同步
 - `scripts/build_rootfs.sh` 用 `debootstrap --arch=arm64 trixie` 从 Debian 仓库构建最小系统，安装 SSH/WiFi/蓝牙/NCM/Mesa 等包，再注入 `assets/` 的固件、模块与 nikel 服务，生成 ext4 镜像并 gzip。
 - 两个脚本都会拒绝超过原厂 LK 28 MiB 上限的 Image；需要重新提取资产时运行 `./scripts/extract_assets.sh <v2-zip>`。
 
+### 实测构建结果（2026-12-27，编译机 clang-19 + ld.lld-19）
+
+| 项 | 结果 |
+|---|---|
+| 内核 Image | **28,273,152 B（26.96 MiB）**，低于 LK 28 MiB 上限（余量 1.04 MiB） |
+| 版本串 | `7.4.0-rc5-nikel-g8289e0840166-dirty`（与 v2 的 `/lib/modules/` 目录对齐） |
+| 编译器 | Debian clang 19.1.7 + LLD 19.1.7，ThinLTO + `-Os` |
+| 配置 | `y=2181 / m=27`，由 `embedded-nikel.dtb` 的 124 个 compatible 反推驱动，禁用 Xen/VirtIO/SCSI/UFS 等无关子系统 |
+| 自建 Debian rootfs | `debootstrap --arch=arm64 trixie`，205 MiB 压缩，含 4 个 MTK 厂商 `.ko`、固件、`minidhcp` 与全部 `nikel-*` 服务 |
+| 完整包 | `nikel-linux-standalone-full-TWRP.zip`，220 MiB（自编译内核 + 自建 Debian，**完全不依赖 v2 基础包**） |
+| boot 修复包 | `nikel-linux-standalone-bootfix-TWRP.zip`，16 MiB（仅替换 boot，保留现有 Debian 与数据） |
+
+实机验证建议：先刷 16 MiB 的 `bootfix` 包（只写 `mmcblk0p21`，不清数据），确认能启动、USB 拿到 `10.15.19.100`、屏幕是否正常；再决定是否刷完整包。
+
 ## GitHub Actions 云端一键构建
 
 在仓库 **Actions → Build nikel TWRP packages → Run workflow** 中选择目标 `target`、可选 `cmdline` 与是否同步内核源码 `sync_kernel`，完成后从 Artifacts 下载 `dist/*.zip`。若已按方式 A 上传了 Release `v2`，基础包会自动下载；否则手动填 `base_url`。推送 `main` 分支也会自动构建。
