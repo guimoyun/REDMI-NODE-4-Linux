@@ -5,3 +5,5 @@ dist/
 *.img
 *.img.gz
 *.log
+__pycache__/
+*.pyc
