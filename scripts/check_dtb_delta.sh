@@ -18,6 +18,10 @@ need make python3
 [ -f "$EMBEDDED" ] || die "reference DTB not found: $EMBEDDED"
 [ -d "$SRC/.git" ] || die "kernel source not found: $SRC (run ./scripts/sync-kernel.sh first)"
 
+if [ ! -f "$DTBOUT/.config" ]; then
+	say "no .config in $DTBOUT; running defconfig"
+	make -s -C "$SRC" O="$DTBOUT" ARCH=arm64 defconfig >/dev/null
+fi
 say "compiling mainline nikel DTB"
 make -s -C "$SRC" O="$DTBOUT" ARCH=arm64 dtbs >/dev/null
 SOURCE_DTB="$DTBOUT/arch/arm64/boot/dts/mediatek/mt6797-xiaomi-nikel.dtb"
