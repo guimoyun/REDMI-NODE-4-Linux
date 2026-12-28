@@ -1,21 +1,21 @@
 #!/bin/sh
-# Compare the public kernel's nikel DTB with the one embedded in v2's Image.
+# Compare the public kernel's nikel DTB with the reference DTB in assets/.
 #
 #   ./scripts/check_dtb_delta.sh [embedded-nikel.dtb]
 #
-# Prints the number of differing properties and lists them. The v2 delta is
-# documented in patches/v2-dtb-delta.md (17 runtime overrides).
+# Prints the number of differing properties and lists them. The 17 runtime
+# overrides are documented in patches/dtb-delta.md.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/common.sh"
 . "$ROOT/config.sh"
 
-EMBEDDED="${1:-$ROOT/extracted/embedded-nikel.dtb}"
+EMBEDDED="${1:-$ROOT/assets/embedded-nikel.dtb}"
 SRC="${KERNEL_SRC:-$ROOT/sources/linux-nikel}"
 DTBOUT="${KERNEL_DTB_OUT:-$ROOT/build/dtb-out}"
 need make python3
 
-[ -f "$EMBEDDED" ] || die "embedded DTB not found: $EMBEDDED (run ./scripts/extract_base.sh first)"
+[ -f "$EMBEDDED" ] || die "reference DTB not found: $EMBEDDED"
 [ -d "$SRC/.git" ] || die "kernel source not found: $SRC (run ./scripts/sync-kernel.sh first)"
 
 say "compiling mainline nikel DTB"
@@ -73,9 +73,9 @@ a = parse(sys.argv[1])
 b = parse(sys.argv[2])
 diff = sorted(set(a) | set(b), key=lambda k: (k[0], k[1]))
 diff = [k for k in diff if a.get(k) != b.get(k)]
-print('source props: %d   v2 embedded props: %d   differences: %d' %
+print('source props: %d   reference props: %d   differences: %d' %
       (len(a), len(b), len(diff)))
 for p, n in diff:
     print('  %-58s %-24s src=%s' % (p, n, fmt(a.get((p, n)))))
-    print('  %-58s %-24s v2 =%s' % ('', '', fmt(b.get((p, n)))))
+    print('  %-58s %-24s ref=%s' % ('', '', fmt(b.get((p, n)))))
 PY

@@ -7,7 +7,7 @@
 #   JOBS=4 ./build-kernel.sh
 #   EXTRA_CONFIG=/path/extra.config ./build-kernel.sh
 #
-# Output: dist/Image.gz -> feed into ./build-standalone.sh or ./build.sh
+# Output: dist/Image.gz -> feed into ./build-standalone.sh
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 . "$ROOT/scripts/common.sh"

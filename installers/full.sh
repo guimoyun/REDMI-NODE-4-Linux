@@ -1,13 +1,13 @@
 #!/sbin/sh
 #
 # nikel mainline Linux - TWRP installer (SD-card-safe variant)
-# Based on tadaki's nikel-linux-v2-TWRP.zip installer.
+# Installer design derived from tadaki's reference nikel installer.
 #
 # TWRP calls this as META-INF/com/google/android/update-binary with:
 #   $1 = API version, $2 = output fd, $3 = path to the zip
 # The zip is staged to /tmp before any unmount, so unmounting /data or
 # /sdcard later cannot break reads from internal storage or external microSD.
-# /tmp is ~1.3 GB; this zip is ~438 MB and rootfs is streamed without a copy.
+# /tmp is ~1.3 GB; this zip is ~220 MB and rootfs is streamed without a copy.
 OUTFD=${2:-1}
 ZIPFILE=${3:-}
 ui_print() {

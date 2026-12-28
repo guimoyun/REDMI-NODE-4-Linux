@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build a Debian 13 (trixie) arm64 rootfs from Debian packages (debootstrap),
-# then inject the small hardware assets extracted from v2. No 434 MiB v2 base
-# ZIP is needed.
+# then inject the hardware assets stored in assets/. No external base package
+# is needed.
 #
 #   ./scripts/build_rootfs.sh [outdir]
 #
@@ -22,7 +22,7 @@ SIZE="${IMAGE_SIZE:-1536M}"
 ASSETS="$ROOT/assets"
 need debootstrap qemu-aarch64-static mkfs.ext4 mount umount chroot
 
-[ -d "$ASSETS" ] || die "assets/ missing; run ./scripts/extract_assets.sh first"
+[ -d "$ASSETS" ] || die "assets/ missing; this repository checkout is incomplete"
 mkdir -p "$(dirname "$OUT")"
 rm -rf "$OUT" "$OUT.img" "$OUT.img.gz"
 
@@ -79,7 +79,7 @@ for s in nikel-dhcp.service nikel-network.service nikel-zram.service \
 	ln -sf "/etc/systemd/system/$s" \
 		"$OUT/etc/systemd/system/multi-user.target.wants/$s"
 done
-# v2 replaces zram-tools' service with nikel-zram and runs wpa_supplicant
+# Replace zram-tools' service with nikel-zram and run wpa_supplicant
 # per-interface; disable the generic units to avoid conflicts.
 for s in zramswap.service wpa_supplicant.service; do
 	systemctl --root="$OUT" disable "$s" 2>/dev/null || true

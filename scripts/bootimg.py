@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Android boot.img (v0/v1/v2) inspector and lossless rebuilder.
 
-Used by build.sh to produce TWRP-flashable boot.img files without changing
+Used by build-standalone.sh to produce TWRP-flashable boot.img files without changing
 the verified kernel gzip stream, initramfs, or appended stock DTB unless
 explicitly requested.
 

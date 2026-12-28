@@ -1,13 +1,8 @@
-name: Build nikel TWRP packages
+name: Build nikel standalone TWRP packages
 
 on:
   workflow_dispatch:
     inputs:
-      base_url:
-        description: 'Optional direct URL to nikel-linux-v2-TWRP.zip (empty = this repo Release v2)'
-        required: false
-        default: ''
-        type: string
       target:
         description: 'Build target'
         required: true
@@ -15,50 +10,48 @@ on:
         type: choice
         options: [all, full, bootfix]
       cmdline:
-        description: 'Optional boot.cmdline override (leave empty for base value)'
+        description: 'Optional boot.cmdline override (leave empty for assets/boot-header.json value)'
         required: false
         default: ''
         type: string
       sync_kernel:
-        description: 'Sync kernel source and print DTB delta (informational)'
+        description: 'Fast-forward kernel source before compiling'
         required: false
-        default: false
+        default: true
         type: boolean
   push:
     branches: [main]
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
       - name: Install build dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zip unzip gzip python3 e2fsprogs
-
-      - name: Sync kernel source and check DTB delta
-        if: ${{ inputs.sync_kernel }}
         run: |
-          ./scripts/sync-kernel.sh
-          ./scripts/extract_base.sh extracted
-          ./scripts/check_dtb_delta.sh extracted/embedded-nikel.dtb || true
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            clang-19 lld-19 llvm-19 gcc-aarch64-linux-gnu \
+            debootstrap qemu-user-static e2fsprogs zip unzip gzip python3
 
-      - name: Fetch base v2 package
+      - name: Sync kernel source
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_kernel }}
+        run: ./scripts/sync-kernel.sh
+
+      - name: Compile kernel
         env:
-          BASE_URL: ${{ inputs.base_url }}
-          BASE_RELEASE: v2
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: ./scripts/fetch_base.sh > /dev/null
+          JOBS: 2
+        run: ./build-kernel.sh
 
       - name: Build TWRP packages
         env:
           CMDLINE: ${{ inputs.cmdline }}
-          BASE_ZIP: payload/nikel-linux-v2-TWRP.zip
-        run: ./build.sh ${{ inputs.target || 'all' }}
+        run: ./build-standalone.sh ${{ inputs.target || 'all' }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nikel-twrp-packages
+          name: nikel-standalone-twrp-packages
           path: dist/*.zip
           if-no-files-found: error

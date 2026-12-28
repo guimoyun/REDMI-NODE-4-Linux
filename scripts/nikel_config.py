@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Trim an arm64 defconfig for nikel (MT6797), enable Clang ThinLTO, and
-force-build every driver required by v2's embedded mainline DTB.
+force-build every driver required by the reference mainline DTB in assets/.
 
 Usage:
     python3 scripts/nikel_config.py \
-        --dtb extracted/embedded-nikel.dtb --src sources/linux-nikel \
+        --dtb assets/embedded-nikel.dtb --src sources/linux-nikel \
         build/.config > build/.config.nikel
     mv build/.config.nikel build/.config && make olddefconfig
 
@@ -252,7 +252,7 @@ def dtb_required_symbols(dtb_path, kernel_src):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('config', nargs='?', help='input .config (default: stdin)')
-    ap.add_argument('--dtb', help='v2 embedded-nikel.dtb to derive required drivers')
+    ap.add_argument('--dtb', help='reference embedded-nikel.dtb to derive required drivers')
     ap.add_argument('--src', help='path to kernel source tree (for Makefile mapping)')
     args = ap.parse_args()
 
@@ -263,7 +263,7 @@ def main():
         if m:
             name, val = m.group(1), m.group(2)
             if val == 'm':
-                # v2 rootfs carries only 4 out-of-tree vendor .ko modules;
+                # The system carries only 4 out-of-tree vendor .ko modules;
                 # no in-tree loadable modules are shipped. Keep whitelisted
                 # drivers built-in (=y) and drop all other modules.
                 if is_kept(name):

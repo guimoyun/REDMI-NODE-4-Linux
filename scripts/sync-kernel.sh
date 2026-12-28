@@ -8,7 +8,7 @@
 # The kernel tree (~2.1 GB with .git) is NOT committed to this repository.
 # It is synced on demand and serves two purposes:
 #   1. compiling your own kernel (see ./build-kernel.sh)
-#   2. comparing the mainline DTB against the one embedded in v2
+#   2. comparing the mainline DTB against assets/embedded-nikel.dtb
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/common.sh"

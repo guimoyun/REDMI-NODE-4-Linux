@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build TWRP packages from source-built kernel + assets/ + a self-built
-# Debian rootfs. Does NOT need the 434 MiB v2 base ZIP at all.
+# Debian rootfs. Fully self-contained: no external base package is needed.
 #
 #   ./build-kernel.sh                     # produce dist/Image.gz
 #   ./build-standalone.sh bootfix         # boot.img with your own kernel
@@ -24,7 +24,7 @@ RAMDISK="$ASSETS/ramdisk.gz"
 DTB="$ASSETS/stock.dtb"
 KERNEL_GZ="${KERNEL_GZ:-$ROOT/dist/Image.gz}"
 for f in "$HEADER" "$RAMDISK" "$DTB"; do
-	[ -f "$f" ] || die "missing asset: $f (run ./scripts/extract_assets.sh once)"
+	[ -f "$f" ] || die "missing asset: $f (this repository checkout is incomplete)"
 done
 [ -f "$KERNEL_GZ" ] || die "kernel not found: $KERNEL_GZ (run ./build-kernel.sh first)"
 
