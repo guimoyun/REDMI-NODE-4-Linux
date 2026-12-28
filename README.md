@@ -21,6 +21,17 @@
 
 详细刷机、NCM 连接（`10.15.19.82` / `10.15.19.100`）、WiFi 与排障步骤见 [docs/INSTALL.md](docs/INSTALL.md)。
 
+### 参考镜像归档（`v2-reference`）
+
+最初用于提取硬件资产（initramfs、stock DTB、MTK 闭源模块、固件、`minidhcp`）的 tadaki `nikel-linux-v2-TWRP.zip` 已归档在 [Release v2-reference](https://github.com/guimoyun/REDMI-NODE-4-Linux/releases/tag/v2-reference)，仅作溯源与历史参考；**本项目构建不依赖它们**，日常使用请用上面的 `v1.0` standalone 包。
+
+| 归档文件 | SHA-256 |
+|---|---|
+| `nikel-linux-v2-full-TWRP.zip`（438 MiB） | `72959dc15e08c17a3c5f27a0d95429ffe5e0469dce69148965312e072cecd697` |
+| `nikel-linux-v2-bootfix-TWRP.zip`（14 MiB） | `b33c18afd5e81ce6cc7a14a3eb4514e9435c256407541aed6e964a57de507849` |
+
+原始上游 v2 基础包 SHA-256：`507ce6e7cc5896fa677f4dfc63d89a59250a5659512a4b4a0070ac5a540e2dba`。资产来源与 DTB 差异分析见 [patches/dtb-delta.md](patches/dtb-delta.md)。
+
 ## 一键构建
 
 需要 x86_64 Debian/Ubuntu 主机、约 6 GB 可用空间与网络：

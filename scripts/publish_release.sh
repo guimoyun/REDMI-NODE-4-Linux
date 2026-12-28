@@ -7,6 +7,7 @@
 #       /path/to/nikel-linux-standalone-full-TWRP.zip \
 #       /path/to/nikel-linux-standalone-bootfix-TWRP.zip
 #
+# Optional RELEASE_NAME / RELEASE_BODY customize the release metadata.
 # Re-running the same command replaces existing assets with the same name.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,13 +25,19 @@ shift 3
 API="https://api.github.com/repos/$OWNER/$REPO"
 HEADER="Authorization: Bearer $GITHUB_TOKEN"
 
+NAME="${RELEASE_NAME:-nikel-linux $TAG - TWRP packages}"
+BODY="${RELEASE_BODY:-Standalone TWRP flashable packages for Redmi Note 4 MTK (nikel): self-compiled mainline Linux 7.4-rc5 + Debian 13. See README for installation and known issues.}"
+
 # Create the release if the tag does not exist yet.
 REL=$(curl -fsS -H "$HEADER" "$API/releases/tags/$TAG" 2>/dev/null || true)
 if [ -z "$REL" ]; then
 	say "creating release $TAG"
+	PAYLOAD=$(python3 -c '
+import json, sys
+print(json.dumps({"tag_name": sys.argv[1], "name": sys.argv[2], "body": sys.argv[3]}))
+' "$TAG" "$NAME" "$BODY")
 	REL=$(curl -fsS -X POST -H "$HEADER" -H "Accept: application/vnd.github+json" \
-		-d "{\"tag_name\":\"$TAG\",\"name\":\"nikel-linux $TAG - TWRP packages\",\"body\":\"Standalone TWRP flashable packages for Redmi Note 4 MTK (nikel): self-compiled mainline Linux 7.4-rc5 + Debian 13. See README for installation and known issues.\"}" \
-		"$API/releases")
+		-d "$PAYLOAD" "$API/releases")
 fi
 
 UPLOAD=$(printf '%s' "$REL" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("upload_url",""))')
